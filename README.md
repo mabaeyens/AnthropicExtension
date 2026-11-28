@@ -409,8 +409,8 @@ no-warranty / no-liability notice above.)
 
 ## 🛠️ How this was built
 
-I am not a software engineer. I wrote this with AI coding assistants, mainly Claude Code, working from
-my instructions. I decided what it should do and tried it by hand in Qlik Sense, in demos. There is
+I am an architect who builds. I build with AI coding assistants (mainly Claude Code), designing,
+reviewing and testing the result. I decided what it should do and tried it by hand in Qlik Sense, in demos. There is
 no independent security review. Treat it as a demo, and read the code before you rely on it.
 
 ## 📄 License
