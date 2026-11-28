@@ -7,19 +7,22 @@ the Anthropic API) and can suggest and create Qlik charts from the model's respo
 >
 > The extension is **proxy-only**: the browser holds **no API key** and **never** calls
 > `api.anthropic.com` directly. Every request goes to the **hardened proxy** under
-> [`proxy/`](./proxy) (**v2.0.0**), which holds the Anthropic key server-side and authenticates the
+> [`proxy/`](./proxy) (**v2.0.2**), which holds the Anthropic key server-side and authenticates the
 > caller by their **Qlik session**. The direct-browser transport, the bundled crypto, and the
 > API-key property have been removed. You **must deploy the proxy** and set a **Proxy URL** (and, for
 > local models, a **Local model URL**) in the extension settings, see
 > [Proxy (required)](#proxy-required) and [`proxy/README.md`](./proxy/README.md) (its
 > `scripts/setup.ps1` automates the install). The proxy is versioned and tagged independently of the
 > extension (`proxy-vX.Y.Z` vs `vX.Y.Z`); **extension v0.5.5 pairs with proxy v2.0.2**.
+> The `main` branch is ahead of the v0.5.5 release: it moves the model list to the 5.5 generation
+> (Haiku 5.5, Sonnet 5.5, Opus 5.5). A proxy that sets `ALLOWED_ANTHROPIC_MODELS` explicitly in its
+> `.env` must add those IDs. See [`CHANGELOG.md`](./CHANGELOG.md), *Unreleased*.
 
 > ## ⚠️ Independent project, not a Qlik product
 >
 > This is an independently built and maintained extension (extension v0.5.5, proxy v2.0.2). It is
 > **not** a Qlik product, offering, or supported integration, and carries no Qlik warranty or support
-> commitment. It is actively used and maintained, but support comes from the author, not Qlik, see the
+> commitment. I use it in demos and maintain it on my own, but support comes from me, not Qlik, see the
 > Contributing section below to report an issue. **Neither Qlik nor the author accept any
 > liability** for any issue, data exposure, cost, or damage arising from its use in any customer,
 > production, or other environment. **Use at your own risk.**
@@ -27,8 +30,9 @@ the Anthropic API) and can suggest and create Qlik charts from the model's respo
 > ### Your data leaves your environment
 >
 > When a question is asked, the extension sends Qlik data **out of your on-prem Qlik Sense environment
-> to an external Large Language Model**. As of v0.3.0 this includes the **full** contents of the
-> selected chart/table (the complete hypercube, not just a preview), the app's **field and table
+> to an external Large Language Model**. As of v0.3.0 this includes the contents of the
+> selected chart/table (paged out of the hypercube, up to a cap of 50,000 cells; larger tables are
+> truncated with a notice), the app's **field and table
 > names**, and **master dimension/measure definitions**. This is sent **through the proxy** to
 > whichever LLM endpoint it targets (Anthropic by default). The Anthropic API key is held only on the
 > proxy (server-side), never in the browser. **Do not use this with sensitive, regulated, or personal
@@ -66,13 +70,13 @@ names, plus master dimension and measure definitions. That context is what lets 
 your data in your own terms instead of guessing what "Column 3" is supposed to mean.
 
 You choose the model in the panel, not buried in the properties. "Pick model" switches between the
-Claude models (Haiku 5.5, Sonnet 4.6, Opus 4.8) and the local Ministral models whenever you like.
+Claude models (Haiku 5.5, Sonnet 5.5, Opus 5.5) and the local Ministral models whenever you like.
 Switching starts a fresh thread, because a conversation does not carry across models, and every
 answer says which model wrote it.
 
 ### Where your data goes
 
-Asking a question sends the selected chart data (the full hypercube, not just the first page) and the
+Asking a question sends the selected chart data (paged out of the hypercube, up to a cap of 50,000 cells) and the
 data model structure to the proxy, which forwards it to the LLM. Your Qlik session goes with the
 request so the proxy can check who you are, and the API key stays on the proxy, never in the browser.
 Above roughly 65 KB the panel asks you to confirm first, and anything above the proxy body limit
@@ -81,7 +85,7 @@ Above roughly 65 KB the panel asks you to confirm first, and anything above the 
 If you pick one of the local Ministral models, inference runs on your own machine through Ollama and
 no chart data leaves your environment at all.
 
-This targets client-managed Qlik Sense on Windows, Desktop and Enterprise. Qlik Cloud is out of scope
+This targets client-managed Qlik Sense Enterprise on Windows. I have not verified it on Qlik Sense Desktop with the current proxy. Qlik Cloud is out of scope
 on purpose, since it already ships its own AI assistants.
 
 > The proxy lives in this repo under [`./proxy`](./proxy), imported with history from the former
@@ -91,7 +95,7 @@ on purpose, since it already ships its own AI assistants.
 
 ## Use cases
 
-What this is actually good for, based on using it in demos and on real apps:
+What I use it for, based on demos:
 
 - **Explaining a chart to someone who did not build it.** Select the chart, ask "what is going on
   here", and get a written read of the numbers instead of a meeting.
@@ -103,8 +107,8 @@ What this is actually good for, based on using it in demos and on real apps:
   can ask what a field means or which table something comes from.
 - **Demos where data cannot leave the building.** Switch to a local Ministral model and the whole
   conversation stays on the machine, which makes the "but where does our data go" conversation short.
-- **Showing customers what an on-prem AI assistant could look like** without waiting for a product
-  roadmap, and without handing anyone an API key.
+- **Showing customers what an on-prem AI assistant could look like**, without handing anyone an API
+  key.
 
 Keep in mind it is an independent, community-supported extension. It is good at reading a chart and
 drafting an explanation. It is not a governed, Qlik-supported analytics feature, and it should not be
@@ -112,7 +116,9 @@ pointed at sensitive data.
 
 ## Requirements
 
-- Client-managed Qlik Sense on Windows, Desktop or Enterprise (QSEoW) ≥ 3.0 (not Qlik Cloud)
+- Client-managed Qlik Sense Enterprise on Windows (QSEoW), not Qlik Cloud. The extension metadata
+  declares Qlik Sense ≥ 3.0; I have not tested old releases. Qlik Sense Desktop is not verified with
+  the current proxy.
 - The **hardened proxy (v2.0.0) deployed and reachable** (it holds the Anthropic API key and
   authenticates the Qlik session), see [`proxy/`](./proxy). The proxy is **required**; there is no
   direct-browser mode. v2.0.0 or later is needed: earlier proxies don't authenticate the caller and
@@ -145,7 +151,7 @@ direct-browser fallback, so install it before touching the zip.
    folder directly:
    - **Enterprise (QSEoW)**: in the QMC → **Extensions → Import**, upload
      `AnthropicExtension-v0.5.5.zip`.
-   - **Desktop**: unzip the release into
+   - **Desktop** (not verified with the current proxy): unzip the release into
      `%USERPROFILE%\Documents\Qlik\Sense\Extensions\AnthropicExtension\` (or copy this repo
      folder there).
 3. **Reload Qlik Sense.** The extension appears in the assets panel as **"Anthropic AI Assistant"**.
@@ -186,12 +192,12 @@ Advanced defaults can still be tuned in `js/config.js`:
 | `API.LOCAL.MODEL_TAG` | `ministral-3-demo` | Fallback Ollama model name, used only if a registry entry has no `tag` |
 | `API.LOCAL.SYSTEM_SUFFIX` | brevity instruction | Appended to the system prompt **on local calls only** (v0.5.1), keeps Ministral answers to a few bullets/sentences, since a verbose answer at a few tokens/second runs for minutes. Hosted models are unaffected |
 | `CHAT.STREAM` | `true` | Default for the streaming toggle |
-| `DATA.MAX_ROWS` | `1000` | Maximum rows sent to the LLM (all data-collection bounds live in `DATA.*`, validated at init) |
+| `DATA.MAX_FETCH_CELLS` | `50000` | Hard cap on cells fetched from one chart's hypercube; larger tables are truncated with a notice (all data-collection bounds live in `DATA.*`, validated at init). `DATA.MAX_ROWS` also exists in the config but nothing reads it |
 | `LOG_LEVEL` | `DEBUG` | Console verbosity (ERROR/WARN/INFO/DEBUG); overridden by the Log level property |
 
 ## Proxy (required)
 
-Every request goes through the hardened proxy in [`proxy/`](./proxy) (**v2.0.0**): there is no
+Every request goes through the hardened proxy in [`proxy/`](./proxy) (**v2.0.2**): there is no
 direct-browser mode. The proxy:
 
 - **Holds the Anthropic API key** server-side (`ANTHROPIC_API_KEY`) and strips any client key header,
@@ -306,7 +312,7 @@ The request path (User → Qlik Sense → **external LLM** → back) is:
 
 1. **Select**: clicking a chart is detected via its `qv-object-<id>` DOM class; `data-collector.js`
    resolves the real object id (engine-validated) and pulls the object's hypercube. For large tables
-   it **pages the full hypercube** rather than a single initial page; `data-format.js` formats it for
+   it **pages the hypercube** (up to the 50,000-cell cap) rather than a single initial page; `data-format.js` formats it for
    the model.
 2. **Context (first use)**: `data-collector.getAppContextCached()` collects the **real data model**
    via `getTablesAndKeys` plus a field/dimension/measure session object (table names, full field list,
@@ -367,7 +373,7 @@ AnthropicExtension/
     ├── config-validate.js   # Boot config validation (proxy URL, model registry, numeric bounds)
     ├── main.js              # Extension initialization + properties panel + teardown
     ├── anthropic-api.js     # Proxy transport + context/message serialization (no key in the browser)
-    ├── data-collector.js    # Data extraction (full hypercube) + real data-model context
+    ├── data-collector.js    # Data extraction (paged hypercube, capped) + real data-model context
     ├── data-format.js       # Data formatting for the LLM
     ├── ui-controller.js     # Panel UI, conversation thread, single-flight lifecycle, copy, warnings
     ├── chart-builder.js     # Parse chart spec → live preview / add to sheet (Qlik viz API)
@@ -384,11 +390,11 @@ AnthropicExtension/
 - **Independent project.** Not a Qlik product, offering, or supported integration; support comes from
   the author via GitHub Issues, not Qlik support channels. **Neither Qlik nor the author accept any
   liability** for issues, data exposure, or costs in any environment, use at your own risk.
-- **Data egress.** Asking a question sends chart data (the full table/hypercube), table/field names,
+- **Data egress.** Asking a question sends chart data (up to 50,000 cells of the table/hypercube), table/field names,
   and master-item definitions to an external LLM. Don't use it with sensitive/regulated/personal data
   unless that egress is permitted.
-- Compatible with **client-managed Qlik Sense on Windows** (Desktop and Enterprise / QSEoW). Qlik
-  Cloud is out of scope (it already has native AI assistants)
+- Built for **client-managed Qlik Sense Enterprise on Windows** (QSEoW). Qlik Cloud is out of scope
+  (it already has native AI assistants). I have not tested it on any other deployment type.
 - **The API key is never in the browser.** It lives only on the proxy (`ANTHROPIC_API_KEY`), which
   injects it server-side and strips any client-supplied key header. The extension forwards the Qlik
   session so the proxy can authenticate the caller.
@@ -401,15 +407,11 @@ AnthropicExtension/
 Created and maintained by **mabaeyens**. (Independent project, not a Qlik product, see the
 no-warranty / no-liability notice above.)
 
-## 🛠️ Development Workflow: Human-AI Collaboration
+## 🛠️ How this was built
 
-This project is the result of a strategic collaboration between human design and AI-assisted code generation.
-
-- **Architecture & Logic:** Fully defined by the author. This includes system structure, business rules, data flow, and implementation strategy.
-- **Code Generation:** The syntactic implementation and line-by-line code writing was performed by **Claude Code**, following precise and iterative instructions provided by the author.
-- **Supervision & Refinement:** All code was manually reviewed, tested, and adjusted to ensure quality, consistency, and compliance with project standards.
-
-This approach demonstrates the ability to direct advanced AI tools to accelerate development without sacrificing creative control or technical quality.
+I am not a software engineer. I wrote this with AI coding assistants, mainly Claude Code, working from
+my instructions. I decided what it should do and tried it by hand in Qlik Sense, in demos. There is
+no independent security review. Treat it as a demo, and read the code before you rely on it.
 
 ## 📄 License
 
@@ -420,7 +422,7 @@ This project is licensed under the **MIT License**. You can find the full text i
 > damage, data exposure, or cost arising from its use, including in customer or production
 > environments. It is **not** a Qlik product or supported integration.
 
-> **Note on authorship:** Although much of the source code was generated by an AI, the creative direction, architecture, and final integration are human work. Usage rights are granted under the terms of the MIT License.
+> **Note on authorship:** Most of the source code was generated by an AI. Usage rights are granted under the terms of the MIT License.
 
 ## 🚀 Contributing
 
